@@ -59,6 +59,7 @@ cask "azookey"
 cask "ghostty"
 cask "zen"
 cask "herdr-gpui"
+cask "tailscale-app"
 
 mas "Kindle", id: 302584613
 mas "LINE", id: 539883307
