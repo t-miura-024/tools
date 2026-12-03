@@ -56,7 +56,7 @@ describe("isUnderHome", () => {
   test("ホーム自身と配下は true", () => {
     expect(isUnderHome(HOME, HOME)).toBe(true);
     expect(isUnderHome(`${HOME}/.zshrc`, HOME)).toBe(true);
-    expect(isUnderHome(`${HOME}/.config/nvim/x.lua`, HOME)).toBe(true);
+    expect(isUnderHome(`${HOME}/.config/yazi/x.lua`, HOME)).toBe(true);
   });
 
   test("ホーム外は false", () => {

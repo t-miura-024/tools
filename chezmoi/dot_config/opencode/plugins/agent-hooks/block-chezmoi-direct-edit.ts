@@ -10,7 +10,7 @@
  *
  * ブロック対象:
  *   ホーム配下に存在する、`chezmoi source-path <path>` で管理下と判定される既存ファイル
- *   （`.zshrc`, `.gitconfig`, `.config/nvim/**`, `.config/opencode/**` 等、chezmoi 管理の全 dotfile）
+ *   （`.zshrc`, `.gitconfig`, `.config/yazi/**`, `.config/opencode/**` 等、chezmoi 管理の全 dotfile）
  *
  * 誘導先（canonical）:
  *   作業中ワークツリー（cwd の git toplevel 直下）に chezmoi source がある場合はその `chezmoi/`、

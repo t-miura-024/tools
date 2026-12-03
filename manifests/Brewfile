@@ -2,6 +2,7 @@ tap "adoptopenjdk/openjdk", trusted: true
 tap "anomalyco/tap", trusted: true
 tap "openclaw/tap", trusted: true
 tap "penso/tap", trusted: true
+tap "sheprd-labs/tap", trusted: true
 tap "sst/tap", trusted: true
 tap "steipete/tap", trusted: true
 tap "yakitrak/yakitrak", trusted: true
@@ -29,7 +30,6 @@ brew "ffmpeg-full"
 brew "herdr"
 brew "imagemagick-full"
 brew "leaf-markdown-viewer"
-brew "neovim"
 brew "poppler"
 brew "resvg"
 brew "ripgrep"
@@ -58,7 +58,7 @@ cask "font-udev-gothic-nf"
 cask "azookey"
 cask "ghostty"
 cask "zen"
-cask "herdr-gpui"
+cask "sheprd-labs/tap/sheprd"
 cask "tailscale-app"
 
 mas "Kindle", id: 302584613

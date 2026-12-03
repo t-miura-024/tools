@@ -187,7 +187,7 @@ chezmoi ネイティブ doctor に加え、以下を `mt` 固有チェックと�
 
 ## platform-native hook
 
-3 つの platform（Cursor / Claude / OpenCode）に対して chezmoi 経由で `block-chezmoi-direct-edit.ts` を共通配置し、chezmoi 管理下のホーム dotfile（`.zshrc`, `.gitconfig`, `.config/nvim/**`, `.config/opencode/**` 等）への直接編集を deny します。編集先は `chezmoi source-path` で解決した canonical（デフォルト `~/src/tools/chezmoi`、作業中ワークツリー配下の chezmoi を優先）へ誘導します。
+3 つの platform（Cursor / Claude / OpenCode）に対して chezmoi 経由で `block-chezmoi-direct-edit.ts` を共通配置し、chezmoi 管理下のホーム dotfile（`.zshrc`, `.gitconfig`, `.config/yazi/**`, `.config/opencode/**` 等）への直接編集を deny します。編集先は `chezmoi source-path` で解決した canonical（デフォルト `~/src/tools/chezmoi`、作業中ワークツリー配下の chezmoi を優先）へ誘導します。
 
 > 動作保証: **OpenCode のみ**。`cursor-hook-bridge.ts` 経由の実機動作を検証済み。Cursor / Claude Code の hooks からも参照されるが、実機でのフック発火は未検証のため保証対象外。
 
