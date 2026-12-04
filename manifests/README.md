@@ -12,6 +12,7 @@
 | `mise.toml` | mise | ランタイム（bun, node, rust）のバージョン宣言 |
 | `bun-global.yml` | bun global | bun グローバルパッケージの存在管理 |
 | `herdr-plugins.toml` | herdr plugin | herdr プラグインの存在管理（最新追従） |
+| `skills.yml` | Agent Skills | スキル（SKILL.md）の宣言（ソース・固定commit・導入一覧） |
 
 ## 使い方
 
@@ -98,3 +99,7 @@ mt herdr plugin sync
 ```
 
 `source` は `herdr plugin install <OWNER/REPO[/SUBDIR]>` と同じ shorthand で書き、バージョンは pin せず最新を追従します（再 install が更新の公式フロー）。sync は manifest 全エントリを導入・更新した後、manifest 外の GitHub 導入プラグインを削除候補として表示し、承認したときだけ uninstall します。ローカル link 中のプラグインは同期対象外です。
+
+### Agent Skills の追加・更新
+
+`manifests/skills.yml` が宣言の正本です。適用は `mt tool install` ではなく、`skills.yml` の `commands.install` に記録された skills CLI コマンドで行います。更新は固定 commit を差し替えて入れ直し、巻き戻しは旧 commit で入れ直します（手順は同ファイルに記録）。
