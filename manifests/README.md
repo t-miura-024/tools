@@ -1,6 +1,6 @@
 # ツール管理マニフェスト
 
-このディレクトリは PC にインストールする開発ツールの Single Source of Truth です。Homebrew、mise、bun global、herdr plugin の各マニフェストを格納し、`mt tool` / `mt herdr` サブコマンドで一元管理します。
+このディレクトリは PC にインストールする開発ツールの Single Source of Truth です。Homebrew、mise、bun global、herdr plugin、Agent Skills の各マニフェストを格納し、`mt tool` / `mt herdr` サブコマンドで一元管理します。
 
 > 設計判断は [ADR 0003: manifests/ を PC ツール管理の Single Source of Truth とする](../docs/adr/0003-manifests-ssot.md)、herdr プラグインの方式は [ADR 0018: herdr プラグインを manifests/herdr-plugins.toml で宣言管理する](../docs/adr/0018-herdr-plugin-manifest.md) を参照。
 
@@ -29,6 +29,8 @@ mt tool install
 ```
 
 `mt tool install` は manifest に書かれたツールをインストールした後、`Brewfile` 管理対象外の依存、未使用の mise tool version、`bun-global.yml` 管理対象外の bun global package を表示します。削除候補がある場合は確認プロンプトを出し、承認したときだけ削除します。
+
+`skills.yml` のスキルも `mt tool install` の適用対象です。宣言されたスキルのうち、`~/.agents/.skill-lock.json` に固定 commit で記録されていないものだけを skills CLI で適用します。既に宣言どおり導入済みのスキルには触れません。
 
 `bun-global.yml` は bun global package の存在を管理します。package が CLI binary を提供しない場合、package はインストールされても同名コマンドとして使えるとは限りません。
 
@@ -102,4 +104,22 @@ mt herdr plugin sync
 
 ### Agent Skills の追加・更新
 
-`manifests/skills.yml` が宣言の正本です。適用は `mt tool install` ではなく、`skills.yml` の `commands.install` に記録された skills CLI コマンドで行います。更新は固定 commit を差し替えて入れ直し、巻き戻しは旧 commit で入れ直します（手順は同ファイルに記録）。
+`manifests/skills.yml` が宣言の正本です。`mt tool install` が宣言と `~/.agents/.skill-lock.json` の差分を適用します。スキルは `~/.agents/skills/<name>` に配置され、固定 commit は lock に記録されます。
+
+個別操作もマニフェストを正本として扱います。
+
+```bash
+# 宣言に追加してから、そのスキルだけを適用
+mt tool skills add <name>
+
+# 宣言から削除してから、そのスキルだけを削除
+mt tool skills remove <name>
+
+# 宣言スキルと導入状態を一覧表示（状態は変更しない）
+mt tool skills list
+```
+
+- `add` / `remove` は先に `skills.yml` の `install:` を更新し、その後に対象スキルだけを skills CLI（`npx -y skills`）で適用します
+- `panel_models` などのスキル適用に使わない節は編集時に保持します
+- 更新は `skills.yml` の `source` / `commit` を新しい commit に差し替えて `mt tool install`
+- 巻き戻しは旧 commit に戻して `mt tool install`

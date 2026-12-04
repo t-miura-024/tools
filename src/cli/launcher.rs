@@ -33,6 +33,8 @@ const EXCLUDED: &[&str] = &[
     "chezmoi install-hook",
     "chezmoi uninstall-hook",
     "difit resolve",
+    "tool skills add",
+    "tool skills remove",
 ];
 
 /// 既定カテゴリ（トップレベルコマンド名）に対する表示カテゴリの上書き

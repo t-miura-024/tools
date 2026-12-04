@@ -49,10 +49,14 @@ cargo install --path .
 | `mt opencode oauth setup`      | Google OAuth のセットアップ            |
 | `mt opencode web expose`       | OpenCode Web を ngrok で公開           |
 | `mt opencode web stop`         | OpenCode Web の公開を停止              |
-| `mt tool install`              | manifest からツールをインストール      |
+| `mt tool install`              | manifest からツールと Agent Skills をインストール |
 | `mt tool verify`               | Homebrew、mise、bun global の管理状態を検証 |
 | `mt tool brew upgrade`         | Homebrew パッケージを更新              |
 | `mt tool mise upgrade`         | mise 管理のツールを更新                 |
+| `mt tool bun upgrade`          | bun global パッケージを更新             |
+| `mt tool skills add <name>`    | `manifests/skills.yml` にスキルを追加し、そのスキルだけを適用 |
+| `mt tool skills remove <name>` | `manifests/skills.yml` からスキルを削除し、そのスキルだけを削除 |
+| `mt tool skills list`          | 宣言スキルと導入状態を一覧表示           |
 | `mt vector ingest`             | Markdown 群を Qdrant に投入（設定ファイル駆動）|
 | `mt vector search`             | Qdrant コレクションをベクトル検索        |
 | `mt agent sync`                | agents / skills を cursor canonical から Claude / OpenCode へ同期 |

@@ -45,6 +45,7 @@ pub(super) fn install() -> anyhow::Result<()> {
             &manifests.root,
         )?;
     }
+    crate::tool::skills::apply_with_tool_install(&manifests)?;
     cleanup_after_install(&manifests, &bun_packages)?;
     crate::herdr::plugin::sync_with_tool_install(&manifests)?;
 

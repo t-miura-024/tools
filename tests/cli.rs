@@ -131,6 +131,34 @@ fn test_mt_tool_bun_upgrade_help() {
 }
 
 #[test]
+fn test_mt_tool_skills_add_help() {
+    let mut cmd = Command::cargo_bin("mt").unwrap();
+    cmd.args(["tool", "skills", "add", "--help"])
+        .assert()
+        .success()
+        .stdout(predicate::str::contains("skills.yml"))
+        .stdout(predicate::str::contains("スキル名"));
+}
+
+#[test]
+fn test_mt_tool_skills_remove_help() {
+    let mut cmd = Command::cargo_bin("mt").unwrap();
+    cmd.args(["tool", "skills", "remove", "--help"])
+        .assert()
+        .success()
+        .stdout(predicate::str::contains("skills.yml"));
+}
+
+#[test]
+fn test_mt_tool_skills_list_help() {
+    let mut cmd = Command::cargo_bin("mt").unwrap();
+    cmd.args(["tool", "skills", "list", "--help"])
+        .assert()
+        .success()
+        .stdout(predicate::str::contains("一覧"));
+}
+
+#[test]
 fn test_mt_tool_mise_upgrade_help() {
     let mut cmd = Command::cargo_bin("mt").unwrap();
     cmd.args(["tool", "mise", "upgrade", "--help"])

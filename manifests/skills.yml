@@ -5,15 +5,16 @@
 # バージョン表記（version）は上流 plugin.json の表記であり、固定の実体は commit。
 #
 # 適用（インストール）:
-#   下記 commands.install の <commit> とスキル一覧をこのファイルの宣言に置き換えて実行する。
+#   `mt tool install` が下記 source / commit / install を読み、未導入または固定 commit が
+#   古いスキルだけを skills CLI で適用する。個別操作は `mt tool skills add/remove/list`。
 #   グローバル導入の lock は ~/.agents/.skill-lock.json に commit 単位で記録される。
 #
 # 更新:
 #   skills CLI の一括 update は使わない。新しい commit に source / commit を差し替え、
-#   差分を確認してから install を再実行する。
+#   差分を確認してから `mt tool install` を実行する。
 #
 # 巻き戻し:
-#   source / commit を旧 commit に戻し、install を再実行する。
+#   source / commit を旧 commit に戻し、`mt tool install` を実行する。
 
 skills:
   pstack:
@@ -26,9 +27,12 @@ skills:
     agent: opencode
     scope: global
     commands:
-      install: "npx -y skills add https://github.com/cursor/plugins/tree/<commit>/pstack -g -a opencode -y -s <skill>...（install 一覧の全スキルを -s で列挙）"
-      update: "source / commit を新しい commit に差し替えて install を再実行する"
-      rollback: "source / commit を旧 commit に戻して install を再実行する"
+      install: "mt tool install（実体は npx -y skills add <source> -g -a <agent> -y -s <install 一覧>）"
+      add: "mt tool skills add <skill>（skills.yml に追記してから該当スキルだけを適用）"
+      remove: "mt tool skills remove <skill>（skills.yml から削除してから該当スキルだけを削除）"
+      list: "mt tool skills list（宣言と導入状態を表示）"
+      update: "source / commit を新しい commit に差し替えて mt tool install"
+      rollback: "source / commit を旧 commit に戻して mt tool install"
     install:
       # 入口
       - poteto-mode

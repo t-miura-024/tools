@@ -54,6 +54,7 @@
 | `src/tool/` | `tool brew`（→ `upgrade`） | `brew.rs` |
 | `src/tool/` | `tool mise`（→ `upgrade`） | `mise.rs` |
 | `src/tool/` | `tool bun`（→ `upgrade`） | `bun.rs` |
+| `src/tool/` | `tool skills`（→ `add` / `remove` / `list`） | `skills.rs` |
 
 ## 例外
 

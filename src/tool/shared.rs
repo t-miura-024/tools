@@ -16,6 +16,7 @@ pub(crate) struct Manifests {
     pub(crate) mise_toml: PathBuf,
     pub(crate) bun_global: PathBuf,
     pub(crate) herdr_plugins: PathBuf,
+    pub(crate) skills: PathBuf,
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -52,6 +53,7 @@ impl Manifests {
             mise_toml: manifest_dir.join("mise.toml"),
             bun_global: manifest_dir.join("bun-global.yml"),
             herdr_plugins: manifest_dir.join("herdr-plugins.toml"),
+            skills: manifest_dir.join("skills.yml"),
             manifest_dir,
             root,
         })
@@ -62,6 +64,7 @@ impl Manifests {
         ensure_file(&self.mise_toml, "mise.toml")?;
         ensure_file(&self.bun_global, "bun-global.yml")?;
         ensure_file(&self.herdr_plugins, "herdr-plugins.toml")?;
+        ensure_file(&self.skills, "skills.yml")?;
         Ok(())
     }
 
@@ -77,6 +80,10 @@ impl Manifests {
 
     pub(super) fn ensure_mise_toml(&self) -> anyhow::Result<()> {
         ensure_file(&self.mise_toml, "mise.toml")
+    }
+
+    pub(super) fn ensure_skills(&self) -> anyhow::Result<()> {
+        ensure_file(&self.skills, "skills.yml")
     }
 }
 
