@@ -1,6 +1,6 @@
 # ツール管理マニフェスト
 
-このディレクトリは PC にインストールする開発ツールの Single Source of Truth です。Homebrew、mise、bun global、herdr plugin の各マニフェストを格納し、`mt tool` / `mt herdr` サブコマンドで一元管理します。
+このディレクトリは PC にインストールする開発ツールの Single Source of Truth です。Homebrew、mise、bun global、herdr plugin、Agent Skills の各マニフェストを格納し、`mt tool` / `mt herdr` サブコマンドで一元管理します。
 
 > 設計判断は [ADR 0003: manifests/ を PC ツール管理の Single Source of Truth とする](../docs/adr/0003-manifests-ssot.md)、herdr プラグインの方式は [ADR 0018: herdr プラグインを manifests/herdr-plugins.toml で宣言管理する](../docs/adr/0018-herdr-plugin-manifest.md) を参照。
 
@@ -29,6 +29,8 @@ mt tool install
 ```
 
 `mt tool install` は manifest に書かれたツールをインストールした後、`Brewfile` 管理対象外の依存、未使用の mise tool version、`bun-global.yml` 管理対象外の bun global package を表示します。削除候補がある場合は確認プロンプトを出し、承認したときだけ削除します。
+
+`skills.yml` のスキルも `mt tool install` の適用対象です。宣言されたスキルのうち、`~/.agents/.skill-lock.json` に固定 commit で記録されていないものだけを skills CLI で適用します。既に宣言どおり導入済みのスキルには触れません。スキルだけを同期したい場合は `mt tool skills install` を単独で実行できます（`mt tool install` も同じ同期処理を内部で呼びます）。
 
 `bun-global.yml` は bun global package の存在を管理します。package が CLI binary を提供しない場合、package はインストールされても同名コマンドとして使えるとは限りません。
 
@@ -102,4 +104,12 @@ mt herdr plugin sync
 
 ### Agent Skills の追加・更新
 
-`manifests/skills.yml` が宣言の正本です。適用は `mt tool install` ではなく、`skills.yml` の `commands.install` に記録された skills CLI コマンドで行います。更新は固定 commit を差し替えて入れ直し、巻き戻しは旧 commit で入れ直します（手順は同ファイルに記録）。
+`manifests/skills.yml` が宣言の正本です。`mt tool skills install` または `mt tool install` が宣言と `~/.agents/.skill-lock.json` を突き合わせてフル同期します。両コマンドは同じ同期処理を共有しており、`mt tool skills install` はスキルだけを、`mt tool install` は他のツールと一緒に同期します。スキルは `~/.agents/skills/<name>` に配置され、固定 commit は lock に記録されます。
+
+- 宣言にあって未導入、または固定 commit が古いスキルを `skills add` で適用します
+- 宣言から消えたスキルは `skills remove` で削除します。削除対象は lock の source が `skills.yml` の宣言 source（リポジトリとサブツリー）と一致するものだけです
+- 別 source で skills CLI から入れたスキルは同期対象外なので削除されません
+- スキル管理のサブコマンドは `mt tool skills install` のみです（個別の add / remove / list コマンドはありません）
+- `panel_models` などのスキル適用に使わない節は変更しません
+- 更新は `skills.yml` の `source` / `commit` を新しい commit に差し替えて `mt tool skills install`（または `mt tool install`）
+- 巻き戻しは旧 commit に戻して `mt tool skills install`（または `mt tool install`）
