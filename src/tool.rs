@@ -24,9 +24,6 @@ pub enum ToolCommands {
     /// bun global パッケージ操作
     #[command(subcommand)]
     Bun(ToolBunCommands),
-    /// Agent Skills 操作
-    #[command(subcommand)]
-    Skills(ToolSkillsCommands),
 }
 
 #[derive(Subcommand)]
@@ -47,22 +44,6 @@ pub enum ToolBunCommands {
     Upgrade,
 }
 
-#[derive(Subcommand)]
-pub enum ToolSkillsCommands {
-    /// skills.yml にスキルを追加し、そのスキルだけを適用
-    Add {
-        /// 追加するスキル名
-        skill: String,
-    },
-    /// skills.yml からスキルを削除し、そのスキルだけを削除
-    Remove {
-        /// 削除するスキル名
-        skill: String,
-    },
-    /// skills.yml の宣言と導入状態を一覧表示
-    List,
-}
-
 pub fn run(cmd: ToolCommands) -> anyhow::Result<()> {
     match cmd {
         ToolCommands::Install => install::install(),
@@ -76,6 +57,5 @@ pub fn run(cmd: ToolCommands) -> anyhow::Result<()> {
         ToolCommands::Bun(sub) => match sub {
             ToolBunCommands::Upgrade => bun::upgrade(),
         },
-        ToolCommands::Skills(sub) => skills::run(sub),
     }
 }

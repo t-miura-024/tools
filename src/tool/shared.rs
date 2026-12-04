@@ -81,10 +81,6 @@ impl Manifests {
     pub(super) fn ensure_mise_toml(&self) -> anyhow::Result<()> {
         ensure_file(&self.mise_toml, "mise.toml")
     }
-
-    pub(super) fn ensure_skills(&self) -> anyhow::Result<()> {
-        ensure_file(&self.skills, "skills.yml")
-    }
 }
 
 fn ensure_file(path: &Path, name: &str) -> anyhow::Result<()> {

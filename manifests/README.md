@@ -104,22 +104,12 @@ mt herdr plugin sync
 
 ### Agent Skills の追加・更新
 
-`manifests/skills.yml` が宣言の正本です。`mt tool install` が宣言と `~/.agents/.skill-lock.json` の差分を適用します。スキルは `~/.agents/skills/<name>` に配置され、固定 commit は lock に記録されます。
+`manifests/skills.yml` が宣言の正本です。`mt tool install` が宣言と `~/.agents/.skill-lock.json` を突き合わせてフル同期します。スキルは `~/.agents/skills/<name>` に配置され、固定 commit は lock に記録されます。
 
-個別操作もマニフェストを正本として扱います。
-
-```bash
-# 宣言に追加してから、そのスキルだけを適用
-mt tool skills add <name>
-
-# 宣言から削除してから、そのスキルだけを削除
-mt tool skills remove <name>
-
-# 宣言スキルと導入状態を一覧表示（状態は変更しない）
-mt tool skills list
-```
-
-- `add` / `remove` は先に `skills.yml` の `install:` を更新し、その後に対象スキルだけを skills CLI（`npx -y skills`）で適用します
-- `panel_models` などのスキル適用に使わない節は編集時に保持します
+- 宣言にあって未導入、または固定 commit が古いスキルを `skills add` で適用します
+- 宣言から消えたスキルは `skills remove` で削除します。削除対象は lock の source が `skills.yml` の宣言 source（リポジトリとサブツリー）と一致するものだけです
+- 別 source で skills CLI から入れたスキルは同期対象外なので削除されません
+- スキルの管理操作は `mt tool install` のみです（個別の add / remove / list コマンドはありません）
+- `panel_models` などのスキル適用に使わない節は変更しません
 - 更新は `skills.yml` の `source` / `commit` を新しい commit に差し替えて `mt tool install`
 - 巻き戻しは旧 commit に戻して `mt tool install`

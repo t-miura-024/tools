@@ -7,148 +7,29 @@ use serde::Deserialize;
 
 use crate::cli::style;
 use crate::config;
-use crate::tool::ToolSkillsCommands;
 use crate::tool::shared::{Manifests, ToolCommandSpec, ensure_command, run_tool_command};
 
-pub(super) fn run(cmd: ToolSkillsCommands) -> anyhow::Result<()> {
-    match cmd {
-        ToolSkillsCommands::Add { skill } => add(&skill),
-        ToolSkillsCommands::Remove { skill } => remove(&skill),
-        ToolSkillsCommands::List => list(),
-    }
-}
-
-fn add(skill: &str) -> anyhow::Result<()> {
-    style::intro("スキル追加");
-
-    let manifests = Manifests::discover()?;
-    manifests.ensure_skills()?;
-    validate_skill_name(skill)?;
-
-    let manifest = read_skills_manifest(&manifests.skills)?;
-    let (group_name, group) = sole_group(&manifest)?;
-
-    if group.install.iter().any(|declared| declared == skill) {
-        bail!(
-            "{skill} は既に {} の install に宣言されています",
-            group_name
-        );
-    }
-    if group.excluded.iter().any(|excluded| excluded == skill) {
-        bail!("{skill} は {} の excluded に宣言されています", group_name);
-    }
-
-    add_skill_to_manifest(&manifests.skills, group_name, skill)?;
-    style::success(&format!(
-        "{} に {skill} を追加しました",
-        manifests.skills.display()
-    ));
-
-    ensure_command("npx")?;
-    run_tool_command(
-        &skills_add_command(group, &[skill.to_string()]),
-        &manifests.root,
-    )?;
-
-    style::outro("✅ スキルの追加が完了しました");
-    Ok(())
-}
-
-fn remove(skill: &str) -> anyhow::Result<()> {
-    style::intro("スキル削除");
-
-    let manifests = Manifests::discover()?;
-    manifests.ensure_skills()?;
-    validate_skill_name(skill)?;
-
-    let manifest = read_skills_manifest(&manifests.skills)?;
-    let (group_name, group) = group_containing(&manifest, skill)?;
-
-    remove_skill_from_manifest(&manifests.skills, group_name, skill)?;
-    style::success(&format!(
-        "{} から {skill} を削除しました",
-        manifests.skills.display()
-    ));
-
-    let lock = read_skill_lock()?;
-    if lock.skills.contains_key(skill) {
-        ensure_command("npx")?;
-        run_tool_command(
-            &skills_remove_command(group, &[skill.to_string()]),
-            &manifests.root,
-        )?;
-    } else {
-        style::info(&format!(
-            "{skill} は導入されていないため削除コマンドは実行しません"
-        ));
-    }
-
-    style::outro("✅ スキルの削除が完了しました");
-    Ok(())
-}
-
-fn list() -> anyhow::Result<()> {
-    style::intro("スキル一覧");
-
-    let manifests = Manifests::discover()?;
-    manifests.ensure_skills()?;
-    let manifest = read_skills_manifest(&manifests.skills)?;
-    let lock = read_skill_lock()?;
-
-    let mut declared = BTreeSet::new();
-    let mut declared_count = 0;
-    let mut installed_count = 0;
-
-    for (group_name, group) in &manifest.skills {
-        style::info(&format!(
-            "{group_name}: {} 件 ({})",
-            group.install.len(),
-            group.source
-        ));
-        let mut group_installed = 0;
-
-        for skill in &group.install {
-            declared.insert(skill.as_str());
-            declared_count += 1;
-
-            if is_installed_at(&lock, skill, &group.commit) {
-                group_installed += 1;
-                installed_count += 1;
-                style::success(skill);
-            } else if lock.skills.contains_key(skill) {
-                style::warn(&format!("{skill} (固定 commit と不一致)"));
-            } else {
-                style::warn(&format!("{skill} (未インストール)"));
-            }
-        }
-
-        style::outro(&format!(
-            "導入済み: {group_installed}/{}",
-            group.install.len()
-        ));
-    }
-
-    let extras: Vec<&str> = lock
-        .skills
-        .keys()
-        .filter(|name| !declared.contains(name.as_str()))
-        .map(String::as_str)
-        .collect();
-    if !extras.is_empty() {
-        style::info(&format!("宣言外の導入済みスキル: {}", extras.join(", ")));
-    }
-
-    style::outro(&format!(
-        "宣言スキル: {declared_count} 件 / 導入済み: {installed_count} 件"
-    ));
-    Ok(())
-}
-
 /// `mt tool install` から呼び出す入口。intro/outro は本流に任せる。
+///
+/// `manifests/skills.yml` を正としてフル同期する。宣言から消えたスキルは lock の
+/// source が宣言 source と一致するものだけを削除し、別 source のスキルは残す。
 pub(super) fn apply_with_tool_install(manifests: &Manifests) -> anyhow::Result<()> {
     style::info("スキルを manifest に同期します");
     let manifest = read_skills_manifest(&manifests.skills)?;
     let lock = read_skill_lock()?;
+
+    let removals = removable_skills(&manifest, &lock);
+    let mut removed = 0;
+    for (group_name, group, skills) in &removals {
+        ensure_command("npx")?;
+        style::info(&format!(
+            "{group_name}: 宣言から消えた {} 件のスキルを削除します: {}",
+            skills.len(),
+            skills.join(", ")
+        ));
+        run_tool_command(&skills_remove_command(group, skills), &manifests.root)?;
+        removed += skills.len();
+    }
 
     let mut applied = 0;
     for (group_name, group) in &manifest.skills {
@@ -167,10 +48,12 @@ pub(super) fn apply_with_tool_install(manifests: &Manifests) -> anyhow::Result<(
         applied += pending.len();
     }
 
-    if applied == 0 {
+    if applied == 0 && removed == 0 {
         style::success("スキルは manifest と一致しています");
     } else {
-        style::success(&format!("{applied} 件のスキルを適用しました"));
+        style::success(&format!(
+            "{applied} 件のスキルを適用し、{removed} 件のスキルを削除しました"
+        ));
     }
     Ok(())
 }
@@ -188,6 +71,44 @@ fn is_installed_at(lock: &SkillLock, skill: &str, commit: &str) -> bool {
     lock.skills
         .get(skill)
         .is_some_and(|entry| entry.commit.as_deref() == Some(commit))
+}
+
+/// lock のエントリのうち、宣言から消えていて、かつ source が宣言 source と
+/// 一致するスキルだけをグループ単位で返す。
+fn removable_skills<'a>(
+    manifest: &'a SkillsManifest,
+    lock: &SkillLock,
+) -> Vec<(&'a str, &'a SkillGroup, Vec<String>)> {
+    let declared: BTreeSet<&str> = manifest
+        .skills
+        .values()
+        .flat_map(|group| group.install.iter().map(String::as_str))
+        .collect();
+    let mut claimed = BTreeSet::new();
+    let mut removals = Vec::new();
+
+    for (group_name, group) in &manifest.skills {
+        let identity = SourceIdentity::parse(&group.source);
+        let skills: Vec<String> = lock
+            .skills
+            .iter()
+            .filter(|(skill, entry)| {
+                !declared.contains(skill.as_str())
+                    && !claimed.contains(skill.as_str())
+                    && identity
+                        .as_ref()
+                        .is_some_and(|identity| identity.matches(entry))
+            })
+            .map(|(skill, _)| skill.clone())
+            .collect();
+
+        if !skills.is_empty() {
+            claimed.extend(skills.iter().cloned());
+            removals.push((group_name.as_str(), group, skills));
+        }
+    }
+
+    removals
 }
 
 fn skills_add_command(group: &SkillGroup, skills: &[String]) -> ToolCommandSpec {
@@ -218,34 +139,61 @@ fn skills_remove_command(group: &SkillGroup, skills: &[String]) -> ToolCommandSp
     ToolCommandSpec::new("npx", args)
 }
 
-fn sole_group(manifest: &SkillsManifest) -> anyhow::Result<(&str, &SkillGroup)> {
-    if manifest.skills.len() != 1 {
-        bail!(
-            "個別追加は skills.yml のソースが1つだけのときに使えます（現在 {} 件）",
-            manifest.skills.len()
-        );
-    }
+// ── source identity ─────────────────────────────────────────
 
-    let (name, group) = manifest.skills.iter().next().expect("len == 1");
-    Ok((name.as_str(), group))
+/// skills.yml の source URL から「どのリポジトリのどのサブツリーか」を取り出す。
+/// lock の `source` / `sourceUrl` / `skillPath` と突き合わせるための安全ガード。
+#[derive(Debug, PartialEq, Eq)]
+struct SourceIdentity {
+    repo: String,
+    subpath: Option<String>,
 }
 
-fn group_containing<'a>(
-    manifest: &'a SkillsManifest,
-    skill: &str,
-) -> anyhow::Result<(&'a str, &'a SkillGroup)> {
-    let mut groups = manifest
-        .skills
-        .iter()
-        .filter(|(_, group)| group.install.iter().any(|declared| declared == skill));
+impl SourceIdentity {
+    /// `https://github.com/<owner>/<repo>[/tree/<ref>[/<subpath>]]` を解釈する。
+    /// 解釈できない形式は `None` を返し、削除対象にはしない。
+    fn parse(source: &str) -> Option<Self> {
+        let rest = source.strip_prefix("https://github.com/")?;
+        let mut segments = rest.split('/');
+        let owner = segments.next().filter(|segment| !segment.is_empty())?;
+        let repo = segments
+            .next()
+            .map(|segment| segment.trim_end_matches(".git"))
+            .filter(|segment| !segment.is_empty())?;
+        let repo = format!("{owner}/{repo}");
 
-    let first = groups
-        .next()
-        .with_context(|| format!("{skill} は skills.yml の install に宣言されていません"))?;
-    if groups.next().is_some() {
-        bail!("{skill} が複数のソースに宣言されています");
+        let subpath = match segments.next() {
+            None => None,
+            Some("tree") => {
+                segments.next()?;
+                let subpath: Vec<&str> = segments.filter(|segment| !segment.is_empty()).collect();
+                (!subpath.is_empty()).then(|| subpath.join("/"))
+            }
+            Some(_) => None,
+        };
+
+        Some(Self { repo, subpath })
     }
-    Ok((first.0.as_str(), first.1))
+
+    fn matches(&self, entry: &LockedSkill) -> bool {
+        let repo_url = format!("https://github.com/{}", self.repo);
+        let repo_matches = entry.source.as_deref() == Some(self.repo.as_str())
+            || entry
+                .source_url
+                .as_deref()
+                .is_some_and(|url| url.trim_end_matches(".git") == repo_url);
+        if !repo_matches {
+            return false;
+        }
+
+        match &self.subpath {
+            None => true,
+            Some(subpath) => entry
+                .skill_path
+                .as_deref()
+                .is_some_and(|path| path.starts_with(&format!("{subpath}/"))),
+        }
+    }
 }
 
 // ── manifest ────────────────────────────────────────────────
@@ -315,6 +263,19 @@ fn parse_skills_manifest(content: &str, path: &Path) -> anyhow::Result<SkillsMan
                 bail!("skills.yml の {group_name}.install に {skill} が重複しています");
             }
         }
+
+        let mut excluded = BTreeSet::new();
+        for skill in &group.excluded {
+            validate_skill_name(skill)?;
+            if group.install.iter().any(|installed| installed == skill) {
+                bail!(
+                    "skills.yml の {group_name} で {skill} が install と excluded の両方にあります"
+                );
+            }
+            if !excluded.insert(skill.as_str()) {
+                bail!("skills.yml の {group_name}.excluded に {skill} が重複しています");
+            }
+        }
     }
 
     Ok(manifest)
@@ -334,99 +295,6 @@ fn validate_skill_name(skill: &str) -> anyhow::Result<()> {
     Ok(())
 }
 
-fn add_skill_to_manifest(path: &Path, group: &str, skill: &str) -> anyhow::Result<()> {
-    let content = fs::read_to_string(path)
-        .with_context(|| format!("skills.yml の読み込みに失敗しました: {}", path.display()))?;
-    let trailing_newline = content.ends_with('\n');
-    let mut lines: Vec<String> = content.lines().map(str::to_string).collect();
-    let (install_line, block_end) = locate_install_block(&lines, group)?;
-
-    let last_item = (install_line + 1..block_end)
-        .rev()
-        .find(|&index| is_list_item(&lines[index]));
-    let item_indent = last_item
-        .map(|index| indent_of(&lines[index]))
-        .unwrap_or_else(|| indent_of(&lines[install_line]) + 2);
-    let insert_at = last_item.map(|index| index + 1).unwrap_or(install_line + 1);
-
-    lines.insert(insert_at, format!("{}- {skill}", " ".repeat(item_indent)));
-    write_manifest(path, &lines, trailing_newline)
-}
-
-fn remove_skill_from_manifest(path: &Path, group: &str, skill: &str) -> anyhow::Result<()> {
-    let content = fs::read_to_string(path)
-        .with_context(|| format!("skills.yml の読み込みに失敗しました: {}", path.display()))?;
-    let trailing_newline = content.ends_with('\n');
-    let mut lines: Vec<String> = content.lines().map(str::to_string).collect();
-    let (install_line, block_end) = locate_install_block(&lines, group)?;
-
-    let target = (install_line + 1..block_end)
-        .find(|&index| list_item_name(&lines[index]) == Some(skill))
-        .with_context(|| format!("{group}.install に {skill} が見つかりません"))?;
-    lines.remove(target);
-
-    write_manifest(path, &lines, trailing_newline)
-}
-
-fn write_manifest(path: &Path, lines: &[String], trailing_newline: bool) -> anyhow::Result<()> {
-    let mut output = lines.join("\n");
-    if trailing_newline {
-        output.push('\n');
-    }
-    parse_skills_manifest(&output, path)?;
-    fs::write(path, output)
-        .with_context(|| format!("skills.yml の書き込みに失敗しました: {}", path.display()))
-}
-
-fn locate_install_block(lines: &[String], group: &str) -> anyhow::Result<(usize, usize)> {
-    let group_header = format!("{group}:");
-    let group_start = lines
-        .iter()
-        .position(|line| indent_of(line) == 2 && line.trim() == group_header)
-        .with_context(|| format!("skills.yml に {group} が見つかりません"))?;
-
-    let group_end = lines
-        .iter()
-        .enumerate()
-        .skip(group_start + 1)
-        .find(|(_, line)| !line.trim().is_empty() && indent_of(line) <= 2)
-        .map(|(index, _)| index)
-        .unwrap_or(lines.len());
-
-    let install_line = (group_start + 1..group_end)
-        .find(|&index| indent_of(&lines[index]) > 2 && lines[index].trim() == "install:")
-        .with_context(|| format!("{group}.install が見つかりません"))?;
-    let install_indent = indent_of(&lines[install_line]);
-
-    let mut block_end = install_line + 1;
-    while block_end < group_end {
-        let line = &lines[block_end];
-        if line.trim().is_empty() {
-            block_end += 1;
-            continue;
-        }
-        if indent_of(line) <= install_indent {
-            break;
-        }
-        block_end += 1;
-    }
-
-    Ok((install_line, block_end))
-}
-
-fn indent_of(line: &str) -> usize {
-    line.len() - line.trim_start().len()
-}
-
-fn is_list_item(line: &str) -> bool {
-    line.trim_start().starts_with("- ")
-}
-
-fn list_item_name(line: &str) -> Option<&str> {
-    let item = line.trim_start().strip_prefix("- ")?;
-    Some(item.trim().trim_matches('"').trim_matches('\''))
-}
-
 // ── skill lock ──────────────────────────────────────────────
 
 #[derive(Debug, Default, Deserialize)]
@@ -436,9 +304,16 @@ struct SkillLock {
 }
 
 #[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
 struct LockedSkill {
     #[serde(default)]
     commit: Option<String>,
+    #[serde(default)]
+    source: Option<String>,
+    #[serde(default)]
+    source_url: Option<String>,
+    #[serde(default)]
+    skill_path: Option<String>,
 }
 
 fn read_skill_lock() -> anyhow::Result<SkillLock> {

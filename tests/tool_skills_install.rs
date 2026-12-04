@@ -18,8 +18,26 @@ const SKILLS_MANIFEST: &str = r#"skills:
 
 const SKILL_LOCK: &str = r#"{
   "skills": {
-    "alpha": { "commit": "abc123" },
-    "beta": { "commit": "abc123" }
+    "alpha": { "commit": "abc123", "source": "cursor/plugins", "sourceUrl": "https://github.com/cursor/plugins.git", "skillPath": "pstack/skills/alpha/SKILL.md" },
+    "beta": { "commit": "abc123", "source": "cursor/plugins", "sourceUrl": "https://github.com/cursor/plugins.git", "skillPath": "pstack/skills/beta/SKILL.md" }
+  },
+  "version": 3
+}"#;
+
+const SKILL_LOCK_WITH_EXTRAS: &str = r#"{
+  "skills": {
+    "alpha": { "commit": "abc123", "source": "cursor/plugins", "sourceUrl": "https://github.com/cursor/plugins.git", "skillPath": "pstack/skills/alpha/SKILL.md" },
+    "beta": { "commit": "abc123", "source": "cursor/plugins", "sourceUrl": "https://github.com/cursor/plugins.git", "skillPath": "pstack/skills/beta/SKILL.md" },
+    "gamma": { "commit": "abc123", "source": "cursor/plugins", "sourceUrl": "https://github.com/cursor/plugins.git", "skillPath": "pstack/skills/gamma/SKILL.md" },
+    "delta": { "commit": "abc123", "source": "someone/else", "sourceUrl": "https://github.com/someone/else.git", "skillPath": "pstack/skills/delta/SKILL.md" }
+  },
+  "version": 3
+}"#;
+
+const SKILL_LOCK_STALE: &str = r#"{
+  "skills": {
+    "alpha": { "commit": "old", "source": "cursor/plugins", "sourceUrl": "https://github.com/cursor/plugins.git", "skillPath": "pstack/skills/alpha/SKILL.md" },
+    "beta": { "commit": "abc123", "source": "cursor/plugins", "sourceUrl": "https://github.com/cursor/plugins.git", "skillPath": "pstack/skills/beta/SKILL.md" }
   },
   "version": 3
 }"#;
@@ -107,6 +125,12 @@ exit 0
         }
     }
 
+    fn write_lock(&self, content: &str) {
+        let lock_dir = self.home.join(".agents");
+        fs::create_dir_all(&lock_dir).unwrap();
+        fs::write(lock_dir.join(".skill-lock.json"), content).unwrap();
+    }
+
     fn path_value(&self) -> String {
         format!(
             "{}:{}",
@@ -122,19 +146,24 @@ exit 0
             .map(str::to_string)
             .collect()
     }
+
+    fn run_install(&self) -> assert_cmd::assert::Assert {
+        let mut cmd = support::Command::cargo_bin("mt").unwrap();
+        cmd.args(["tool", "install"])
+            .current_dir(&self.repo)
+            .env("HOME", &self.home)
+            .env("PATH", self.path_value())
+            .env("NO_COLOR", "1")
+            .env("FAKE_NPX_LOG", &self.npx_log)
+            .assert()
+    }
 }
 
 #[test]
 fn test_tool_install_applies_declared_skills_via_skills_cli() {
     let tools = FakeTools::new();
-    let mut cmd = support::Command::cargo_bin("mt").unwrap();
-    cmd.args(["tool", "install"])
-        .current_dir(&tools.repo)
-        .env("HOME", &tools.home)
-        .env("PATH", tools.path_value())
-        .env("NO_COLOR", "1")
-        .env("FAKE_NPX_LOG", &tools.npx_log)
-        .assert()
+    tools
+        .run_install()
         .success()
         .stdout(predicate::str::contains("スキルを manifest に同期"));
 
@@ -150,20 +179,41 @@ fn test_tool_install_applies_declared_skills_via_skills_cli() {
 #[test]
 fn test_tool_install_does_not_reapply_skills_already_at_fixed_commit() {
     let tools = FakeTools::new();
-    let lock_dir = tools.home.join(".agents");
-    fs::create_dir_all(&lock_dir).unwrap();
-    fs::write(lock_dir.join(".skill-lock.json"), SKILL_LOCK).unwrap();
+    tools.write_lock(SKILL_LOCK);
 
-    let mut cmd = support::Command::cargo_bin("mt").unwrap();
-    cmd.args(["tool", "install"])
-        .current_dir(&tools.repo)
-        .env("HOME", &tools.home)
-        .env("PATH", tools.path_value())
-        .env("NO_COLOR", "1")
-        .env("FAKE_NPX_LOG", &tools.npx_log)
-        .assert()
+    tools
+        .run_install()
         .success()
         .stdout(predicate::str::contains("スキルは manifest と一致"));
 
     assert!(tools.npx_calls().is_empty());
+}
+
+#[test]
+fn test_tool_install_removes_only_undeclared_skills_from_declared_source() {
+    let tools = FakeTools::new();
+    tools.write_lock(SKILL_LOCK_WITH_EXTRAS);
+
+    tools.run_install().success();
+
+    assert_eq!(
+        tools.npx_calls(),
+        vec!["-y skills remove gamma -g -a opencode -y".to_string()]
+    );
+}
+
+#[test]
+fn test_tool_install_reapplies_only_stale_skills() {
+    let tools = FakeTools::new();
+    tools.write_lock(SKILL_LOCK_STALE);
+
+    tools.run_install().success();
+
+    assert_eq!(
+        tools.npx_calls(),
+        vec![
+            "-y skills add https://github.com/cursor/plugins/tree/abc123/pstack -g -a opencode -y -s alpha"
+                .to_string()
+        ]
+    );
 }

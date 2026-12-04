@@ -6,7 +6,8 @@
 #
 # 適用（インストール）:
 #   `mt tool install` が下記 source / commit / install を読み、未導入または固定 commit が
-#   古いスキルだけを skills CLI で適用する。個別操作は `mt tool skills add/remove/list`。
+#   古いスキルを skills CLI で add し、install から消えたスキルは source が一致するものだけ
+#   を remove する（フル同期）。スキル管理のコマンドは `mt tool install` のみ。
 #   グローバル導入の lock は ~/.agents/.skill-lock.json に commit 単位で記録される。
 #
 # 更新:
@@ -27,10 +28,7 @@ skills:
     agent: opencode
     scope: global
     commands:
-      install: "mt tool install（実体は npx -y skills add <source> -g -a <agent> -y -s <install 一覧>）"
-      add: "mt tool skills add <skill>（skills.yml に追記してから該当スキルだけを適用）"
-      remove: "mt tool skills remove <skill>（skills.yml から削除してから該当スキルだけを削除）"
-      list: "mt tool skills list（宣言と導入状態を表示）"
+      install: "mt tool install（skills.yml と lock を突合し、未導入/固定 commit が古いスキルを add、宣言から消えたスキルを source 一致に限り remove）"
       update: "source / commit を新しい commit に差し替えて mt tool install"
       rollback: "source / commit を旧 commit に戻して mt tool install"
     install:

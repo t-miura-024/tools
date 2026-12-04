@@ -33,6 +33,40 @@ fn sample_group() -> SkillGroup {
     }
 }
 
+fn sample_manifest() -> SkillsManifest {
+    SkillsManifest {
+        skills: BTreeMap::from([("pstack".to_string(), sample_group())]),
+    }
+}
+
+fn locked(commit: &str, source: &str, source_url: &str, skill_path: &str) -> LockedSkill {
+    LockedSkill {
+        commit: Some(commit.to_string()),
+        source: Some(source.to_string()),
+        source_url: Some(source_url.to_string()),
+        skill_path: Some(skill_path.to_string()),
+    }
+}
+
+fn lock_with(entries: &[(&str, LockedSkill)]) -> SkillLock {
+    SkillLock {
+        skills: entries
+            .iter()
+            .map(|(name, entry)| {
+                (
+                    (*name).to_string(),
+                    LockedSkill {
+                        commit: entry.commit.clone(),
+                        source: entry.source.clone(),
+                        source_url: entry.source_url.clone(),
+                        skill_path: entry.skill_path.clone(),
+                    },
+                )
+            })
+            .collect(),
+    }
+}
+
 #[test]
 fn test_parse_skills_manifest_reads_install_list_and_ignores_other_sections() {
     let manifest = parse_skills_manifest(SAMPLE_MANIFEST, Path::new("skills.yml")).unwrap();
@@ -60,56 +94,6 @@ fn test_parse_skills_manifest_rejects_duplicate_skills() {
     let error = parse_skills_manifest(&manifest, Path::new("skills.yml")).unwrap_err();
 
     assert!(format!("{error:#}").contains("重複"));
-}
-
-#[test]
-fn test_add_skill_to_manifest_appends_to_install_and_preserves_other_sections() {
-    let dir = tempfile::tempdir().unwrap();
-    let path = dir.path().join("skills.yml");
-    fs::write(&path, SAMPLE_MANIFEST).unwrap();
-
-    add_skill_to_manifest(&path, "pstack", "delta").unwrap();
-
-    let content = fs::read_to_string(&path).unwrap();
-    assert!(content.contains("      - beta\n      - delta\n"));
-    assert!(content.contains("panel_models:"));
-    assert!(content.contains("      - gamma"));
-    assert!(content.contains("# 入口"));
-
-    let manifest = parse_skills_manifest(&content, &path).unwrap();
-    assert_eq!(
-        manifest.skills["pstack"].install,
-        vec!["alpha".to_string(), "beta".to_string(), "delta".to_string()]
-    );
-}
-
-#[test]
-fn test_remove_skill_from_manifest_removes_only_target_line() {
-    let dir = tempfile::tempdir().unwrap();
-    let path = dir.path().join("skills.yml");
-    fs::write(&path, SAMPLE_MANIFEST).unwrap();
-
-    remove_skill_from_manifest(&path, "pstack", "beta").unwrap();
-
-    let content = fs::read_to_string(&path).unwrap();
-    assert!(!content.contains("      - beta\n"));
-    assert!(content.contains("      - alpha\n"));
-    assert!(content.contains("panel_models:"));
-    assert!(content.contains("      - gamma"));
-
-    let manifest = parse_skills_manifest(&content, &path).unwrap();
-    assert_eq!(manifest.skills["pstack"].install, vec!["alpha".to_string()]);
-}
-
-#[test]
-fn test_remove_skill_from_manifest_rejects_missing_skill() {
-    let dir = tempfile::tempdir().unwrap();
-    let path = dir.path().join("skills.yml");
-    fs::write(&path, SAMPLE_MANIFEST).unwrap();
-
-    let error = remove_skill_from_manifest(&path, "pstack", "unknown").unwrap_err();
-
-    assert!(format!("{error:#}").contains("見つかりません"));
 }
 
 #[test]
@@ -164,24 +148,113 @@ fn test_skills_remove_command_builds_npx_invocation_from_manifest() {
 #[test]
 fn test_pending_skills_returns_missing_and_commit_mismatch() {
     let group = sample_group();
-    let lock = SkillLock {
-        skills: BTreeMap::from([
-            (
-                "alpha".to_string(),
-                LockedSkill {
-                    commit: Some("abc123".to_string()),
-                },
+    let lock = lock_with(&[
+        (
+            "alpha",
+            locked(
+                "abc123",
+                "cursor/plugins",
+                "https://github.com/cursor/plugins.git",
+                "pstack/skills/alpha/SKILL.md",
             ),
-            (
-                "beta".to_string(),
-                LockedSkill {
-                    commit: Some("old".to_string()),
-                },
+        ),
+        (
+            "beta",
+            locked(
+                "old",
+                "cursor/plugins",
+                "https://github.com/cursor/plugins.git",
+                "pstack/skills/beta/SKILL.md",
             ),
-        ]),
-    };
+        ),
+    ]);
 
     assert_eq!(pending_skills(&group, &lock), vec!["beta".to_string()]);
+}
+
+#[test]
+fn test_source_identity_parses_github_tree_with_subpath() {
+    assert_eq!(
+        SourceIdentity::parse("https://github.com/cursor/plugins/tree/abc123/pstack"),
+        Some(SourceIdentity {
+            repo: "cursor/plugins".to_string(),
+            subpath: Some("pstack".to_string()),
+        })
+    );
+    assert_eq!(
+        SourceIdentity::parse("https://github.com/cursor/plugins.git"),
+        Some(SourceIdentity {
+            repo: "cursor/plugins".to_string(),
+            subpath: None,
+        })
+    );
+    assert_eq!(SourceIdentity::parse("file:///tmp/skills"), None);
+}
+
+#[test]
+fn test_removable_skills_only_removes_undeclared_entries_from_declared_source() {
+    let manifest = sample_manifest();
+    let lock = lock_with(&[
+        (
+            "alpha",
+            locked(
+                "abc123",
+                "cursor/plugins",
+                "https://github.com/cursor/plugins.git",
+                "pstack/skills/alpha/SKILL.md",
+            ),
+        ),
+        (
+            "gamma",
+            locked(
+                "abc123",
+                "cursor/plugins",
+                "https://github.com/cursor/plugins.git",
+                "pstack/skills/gamma/SKILL.md",
+            ),
+        ),
+        (
+            "delta",
+            locked(
+                "abc123",
+                "someone/else",
+                "https://github.com/someone/else.git",
+                "pstack/skills/delta/SKILL.md",
+            ),
+        ),
+        (
+            "epsilon",
+            locked(
+                "abc123",
+                "cursor/plugins",
+                "https://github.com/cursor/plugins.git",
+                "other/skills/epsilon/SKILL.md",
+            ),
+        ),
+    ]);
+
+    let removals = removable_skills(&manifest, &lock);
+
+    assert_eq!(removals.len(), 1);
+    assert_eq!(removals[0].0, "pstack");
+    assert_eq!(removals[0].2, vec!["gamma".to_string()]);
+}
+
+#[test]
+fn test_removable_skills_skips_unparseable_source() {
+    let mut manifest = sample_manifest();
+    manifest.skills.get_mut("pstack").unwrap().source = "file:///tmp/pstack".to_string();
+    let lock = lock_with(&[(
+        "gamma",
+        locked(
+            "abc123",
+            "cursor/plugins",
+            "https://github.com/cursor/plugins.git",
+            "pstack/skills/gamma/SKILL.md",
+        ),
+    )]);
+
+    assert!(removable_skills(&manifest, &lock).is_empty());
 }
 
 #[test]
@@ -191,7 +264,9 @@ fn test_parse_skill_lock_reads_commits_and_tolerates_unknown_fields() {
             "skills": {
                 "alpha": {
                     "commit": "abc123",
-                    "source": "cursor/plugins"
+                    "source": "cursor/plugins",
+                    "sourceUrl": "https://github.com/cursor/plugins.git",
+                    "skillPath": "pstack/skills/alpha/SKILL.md"
                 }
             },
             "version": 3
@@ -201,6 +276,10 @@ fn test_parse_skill_lock_reads_commits_and_tolerates_unknown_fields() {
     .unwrap();
 
     assert_eq!(lock.skills["alpha"].commit.as_deref(), Some("abc123"));
+    assert_eq!(
+        lock.skills["alpha"].source.as_deref(),
+        Some("cursor/plugins")
+    );
 }
 
 #[test]
