@@ -1,0 +1,124 @@
+# Agent Skills の宣言的マニフェスト
+#
+# コーディングエージェントに導入するスキル（SKILL.md）の Single Source of Truth。
+# 導入は Vercel の skills CLI で行い、ソースは commit で固定する。
+# バージョン表記（version）は上流 plugin.json の表記であり、固定の実体は commit。
+#
+# 適用（インストール）:
+#   `mt tool skills install` または `mt tool install` が下記 source / commit / install を読み、
+#   未導入または固定 commit が古いスキルを skills CLI で add し、install から消えたスキルは
+#   source が一致するものだけを remove する（フル同期）。両コマンドは同じ同期処理を共有する。
+#   グローバル導入の lock は ~/.agents/.skill-lock.json に commit 単位で記録される。
+#
+# 更新:
+#   skills CLI の一括 update は使わない。新しい commit に source / commit を差し替え、
+#   差分を確認してから `mt tool skills install`（または `mt tool install`）を実行する。
+#
+# 巻き戻し:
+#   source / commit を旧 commit に戻し、`mt tool skills install`（または `mt tool install`）を実行する。
+
+skills:
+  pstack:
+    # Lauren Tan (poteto) のスキル集。Cursor 公式プラグイン cursor/plugins 内。
+    # プラグインとしては入れず、スキルとしてのみ導入する。
+    source: https://github.com/cursor/plugins/tree/aa9d1dfec8a1e0a24e6cd71fb4f85d8ce66e75cb/pstack
+    repo: cursor/plugins
+    commit: aa9d1dfec8a1e0a24e6cd71fb4f85d8ce66e75cb
+    version: "0.15.51"
+    agent: opencode
+    scope: global
+    commands:
+      install: "mt tool skills install（skills.yml と lock を突合し、未導入/固定 commit が古いスキルを add、宣言から消えたスキルを source 一致に限り remove）。mt tool install にも同じ同期が組み込まれている"
+      update: "source / commit を新しい commit に差し替えて mt tool skills install（または mt tool install）"
+      rollback: "source / commit を旧 commit に戻して mt tool skills install（または mt tool install）"
+    install:
+      # 入口
+      - poteto-mode
+      # 原則（principle-*）
+      - principle-attack-the-premise
+      - principle-boundary-discipline
+      - principle-build-the-lever
+      - principle-encode-lessons-in-structure
+      - principle-exhaust-the-design-space
+      - principle-experience-first
+      - principle-explain-the-number
+      - principle-fix-root-causes
+      - principle-foundational-thinking
+      - principle-guard-the-context-window
+      - principle-laziness-protocol
+      - principle-make-operations-idempotent
+      - principle-migrate-callers-then-delete-legacy-apis
+      - principle-minimize-reader-load
+      - principle-model-the-domain
+      - principle-never-block-on-the-human
+      - principle-outcome-oriented-execution
+      - principle-prove-it-works
+      - principle-redesign-from-first-principles
+      - principle-separate-before-serializing-shared-state
+      - principle-sequence-verifiable-units
+      - principle-subtract-before-you-add
+      - principle-test-behavior-not-implementation
+      - principle-type-system-discipline
+      # 実働コア
+      - how
+      - why
+      - architect
+      - arena
+      - swarm
+      - interrogate
+      - unslop
+      - no-comments
+      - technical-writing
+      - tdd
+      # 検証系
+      - create-verification-skill
+      - maintain-verification-skill
+      - create-formal-verification-skill
+      - maintain-formal-verification-skill
+      - statechart
+      - benchmark-checklist
+      - blast-radius
+      # 調査・思考支援
+      - figure-it-out
+      - reframe
+      - sharpen
+      - in-your-own-words
+      - teach
+      - recall
+      - reflect
+      - correct
+      - automate-me
+      - show-me-your-work
+      # その他（採用分）
+      - typescript-best-practices
+      - poteto-help
+      - ketchup
+    excluded:
+      # 入れないスキル（上流に存在するが導入しない）
+      - setup-pstack
+      - no-prose
+      - bro
+      - ketchup-video
+      - make-bot-ui
+
+# pstack パネル系のモデル設定
+#
+# パネル系（arena runners / cross-judge pool / interrogate reviewers）には
+# 以下の3モデルだけを使う。単独系は DeepSeek V4.1 Flash のまま（この節の対象外）。
+# 実体は OpenCode のサブエージェント定義（~/.config/opencode/agents/panel-*.md）の
+# frontmatter の model であり、変更時はそちらとこの節を一緒に更新する。
+panel_models:
+  config_dir: "~/.config/opencode/agents"
+  agents:
+    - name: panel-spark
+      file: panel-spark.md
+      model: opencode-go/muse-spark-1.3-contributor
+      role: "メイン（最頻用）。cross-judge pool と interrogate reviewers の主担当"
+    - name: panel-mimo
+      file: panel-mimo.md
+      model: opencode-go/mimo-v2.6-flash
+      role: "副担当。arena runners の主担当"
+    - name: panel-hy
+      file: panel-hy.md
+      model: opencode-go/hy4-flash
+      role: "副担当。arena runners と審査の第三ベンダー"
