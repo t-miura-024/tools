@@ -98,3 +98,25 @@ skills:
       - bro
       - ketchup-video
       - make-bot-ui
+
+# pstack パネル系のモデル設定
+#
+# パネル系（arena runners / cross-judge pool / interrogate reviewers）には
+# 以下の3モデルだけを使う。単独系は DeepSeek V4.1 Flash のまま（この節の対象外）。
+# 実体は OpenCode のサブエージェント定義（~/.config/opencode/agents/panel-*.md）の
+# frontmatter の model であり、変更時はそちらとこの節を一緒に更新する。
+panel_models:
+  config_dir: "~/.config/opencode/agents"
+  agents:
+    - name: panel-spark
+      file: panel-spark.md
+      model: opencode-go/muse-spark-1.3-contributor
+      role: "メイン（最頻用）。cross-judge pool と interrogate reviewers の主担当"
+    - name: panel-mimo
+      file: panel-mimo.md
+      model: opencode-go/mimo-v2.6-flash
+      role: "副担当。arena runners の主担当"
+    - name: panel-hy
+      file: panel-hy.md
+      model: opencode-go/hy4-flash
+      role: "副担当。arena runners と審査の第三ベンダー"

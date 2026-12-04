@@ -12,7 +12,7 @@
 | `mise.toml` | mise | ランタイム（bun, node, rust）のバージョン宣言 |
 | `bun-global.yml` | bun global | bun グローバルパッケージの存在管理 |
 | `herdr-plugins.toml` | herdr plugin | herdr プラグインの存在管理（最新追従） |
-| `skills.yml` | Agent Skills | スキル（SKILL.md）の宣言（ソース・固定commit・導入一覧） |
+| `skills.yml` | Agent Skills | スキル（SKILL.md）の宣言（ソース・固定commit・導入一覧）と pstack パネル系のモデル設定 |
 
 ## 使い方
 
