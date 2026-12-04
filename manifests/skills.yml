@@ -5,17 +5,17 @@
 # バージョン表記（version）は上流 plugin.json の表記であり、固定の実体は commit。
 #
 # 適用（インストール）:
-#   `mt tool install` が下記 source / commit / install を読み、未導入または固定 commit が
-#   古いスキルを skills CLI で add し、install から消えたスキルは source が一致するものだけ
-#   を remove する（フル同期）。スキル管理のコマンドは `mt tool install` のみ。
+#   `mt tool skills install` または `mt tool install` が下記 source / commit / install を読み、
+#   未導入または固定 commit が古いスキルを skills CLI で add し、install から消えたスキルは
+#   source が一致するものだけを remove する（フル同期）。両コマンドは同じ同期処理を共有する。
 #   グローバル導入の lock は ~/.agents/.skill-lock.json に commit 単位で記録される。
 #
 # 更新:
 #   skills CLI の一括 update は使わない。新しい commit に source / commit を差し替え、
-#   差分を確認してから `mt tool install` を実行する。
+#   差分を確認してから `mt tool skills install`（または `mt tool install`）を実行する。
 #
 # 巻き戻し:
-#   source / commit を旧 commit に戻し、`mt tool install` を実行する。
+#   source / commit を旧 commit に戻し、`mt tool skills install`（または `mt tool install`）を実行する。
 
 skills:
   pstack:
@@ -28,9 +28,9 @@ skills:
     agent: opencode
     scope: global
     commands:
-      install: "mt tool install（skills.yml と lock を突合し、未導入/固定 commit が古いスキルを add、宣言から消えたスキルを source 一致に限り remove）"
-      update: "source / commit を新しい commit に差し替えて mt tool install"
-      rollback: "source / commit を旧 commit に戻して mt tool install"
+      install: "mt tool skills install（skills.yml と lock を突合し、未導入/固定 commit が古いスキルを add、宣言から消えたスキルを source 一致に限り remove）。mt tool install にも同じ同期が組み込まれている"
+      update: "source / commit を新しい commit に差し替えて mt tool skills install（または mt tool install）"
+      rollback: "source / commit を旧 commit に戻して mt tool skills install（または mt tool install）"
     install:
       # 入口
       - poteto-mode

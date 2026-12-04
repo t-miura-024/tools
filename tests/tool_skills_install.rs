@@ -148,8 +148,16 @@ exit 0
     }
 
     fn run_install(&self) -> assert_cmd::assert::Assert {
+        self.run(&["tool", "install"])
+    }
+
+    fn run_skills_install(&self) -> assert_cmd::assert::Assert {
+        self.run(&["tool", "skills", "install"])
+    }
+
+    fn run(&self, args: &[&str]) -> assert_cmd::assert::Assert {
         let mut cmd = support::Command::cargo_bin("mt").unwrap();
-        cmd.args(["tool", "install"])
+        cmd.args(args)
             .current_dir(&self.repo)
             .env("HOME", &self.home)
             .env("PATH", self.path_value())
@@ -208,6 +216,65 @@ fn test_tool_install_reapplies_only_stale_skills() {
     tools.write_lock(SKILL_LOCK_STALE);
 
     tools.run_install().success();
+
+    assert_eq!(
+        tools.npx_calls(),
+        vec![
+            "-y skills add https://github.com/cursor/plugins/tree/abc123/pstack -g -a opencode -y -s alpha"
+                .to_string()
+        ]
+    );
+}
+
+#[test]
+fn test_skills_install_applies_declared_skills_via_skills_cli() {
+    let tools = FakeTools::new();
+    tools
+        .run_skills_install()
+        .success()
+        .stdout(predicate::str::contains("スキルを manifest に同期"));
+
+    assert_eq!(
+        tools.npx_calls(),
+        vec![
+            "-y skills add https://github.com/cursor/plugins/tree/abc123/pstack -g -a opencode -y -s alpha beta"
+                .to_string()
+        ]
+    );
+}
+
+#[test]
+fn test_skills_install_does_not_reapply_skills_already_at_fixed_commit() {
+    let tools = FakeTools::new();
+    tools.write_lock(SKILL_LOCK);
+
+    tools
+        .run_skills_install()
+        .success()
+        .stdout(predicate::str::contains("スキルは manifest と一致"));
+
+    assert!(tools.npx_calls().is_empty());
+}
+
+#[test]
+fn test_skills_install_removes_only_undeclared_skills_from_declared_source() {
+    let tools = FakeTools::new();
+    tools.write_lock(SKILL_LOCK_WITH_EXTRAS);
+
+    tools.run_skills_install().success();
+
+    assert_eq!(
+        tools.npx_calls(),
+        vec!["-y skills remove gamma -g -a opencode -y".to_string()]
+    );
+}
+
+#[test]
+fn test_skills_install_reapplies_only_stale_skills() {
+    let tools = FakeTools::new();
+    tools.write_lock(SKILL_LOCK_STALE);
+
+    tools.run_skills_install().success();
 
     assert_eq!(
         tools.npx_calls(),

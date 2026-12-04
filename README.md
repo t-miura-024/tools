@@ -50,6 +50,7 @@ cargo install --path .
 | `mt opencode web expose`       | OpenCode Web を ngrok で公開           |
 | `mt opencode web stop`         | OpenCode Web の公開を停止              |
 | `mt tool install`              | manifest からツールをインストール（skills.yml はフル同期） |
+| `mt tool skills install`       | skills.yml の宣言に合わせてスキルだけをフル同期 |
 | `mt tool verify`               | Homebrew、mise、bun global の管理状態を検証 |
 | `mt tool brew upgrade`         | Homebrew パッケージを更新              |
 | `mt tool mise upgrade`         | mise 管理のツールを更新                 |

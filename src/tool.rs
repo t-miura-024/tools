@@ -24,6 +24,9 @@ pub enum ToolCommands {
     /// bun global パッケージ操作
     #[command(subcommand)]
     Bun(ToolBunCommands),
+    /// Agent Skills 操作
+    #[command(subcommand)]
+    Skills(ToolSkillsCommands),
 }
 
 #[derive(Subcommand)]
@@ -44,6 +47,12 @@ pub enum ToolBunCommands {
     Upgrade,
 }
 
+#[derive(Subcommand)]
+pub enum ToolSkillsCommands {
+    /// skills.yml の宣言に合わせてスキルをフル同期
+    Install,
+}
+
 pub fn run(cmd: ToolCommands) -> anyhow::Result<()> {
     match cmd {
         ToolCommands::Install => install::install(),
@@ -56,6 +65,9 @@ pub fn run(cmd: ToolCommands) -> anyhow::Result<()> {
         },
         ToolCommands::Bun(sub) => match sub {
             ToolBunCommands::Upgrade => bun::upgrade(),
+        },
+        ToolCommands::Skills(sub) => match sub {
+            ToolSkillsCommands::Install => skills::install(),
         },
     }
 }

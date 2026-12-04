@@ -9,11 +9,26 @@ use crate::cli::style;
 use crate::config;
 use crate::tool::shared::{Manifests, ToolCommandSpec, ensure_command, run_tool_command};
 
+/// `mt tool skills install` の入口。単独実行用に intro/outro を出す。
+pub(super) fn install() -> anyhow::Result<()> {
+    style::intro("スキルインストール");
+
+    let manifests = Manifests::discover()?;
+    manifests.ensure_skills()?;
+    sync(&manifests)?;
+
+    style::outro("✅ スキルのインストールが完了しました");
+    Ok(())
+}
+
 /// `mt tool install` から呼び出す入口。intro/outro は本流に任せる。
-///
+pub(super) fn apply_with_tool_install(manifests: &Manifests) -> anyhow::Result<()> {
+    sync(manifests)
+}
+
 /// `manifests/skills.yml` を正としてフル同期する。宣言から消えたスキルは lock の
 /// source が宣言 source と一致するものだけを削除し、別 source のスキルは残す。
-pub(super) fn apply_with_tool_install(manifests: &Manifests) -> anyhow::Result<()> {
+fn sync(manifests: &Manifests) -> anyhow::Result<()> {
     style::info("スキルを manifest に同期します");
     let manifest = read_skills_manifest(&manifests.skills)?;
     let lock = read_skill_lock()?;
