@@ -291,13 +291,13 @@ fn test_validate_skill_name_accepts_safe_names_and_rejects_paths() {
 }
 
 #[test]
-fn test_repo_skills_manifest_declares_55_skills_and_keeps_panel_models() {
+fn test_repo_skills_manifest_declares_56_skills_and_keeps_panel_models() {
     let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("manifests/skills.yml");
     let content = fs::read_to_string(&path).unwrap();
     let manifest = parse_skills_manifest(&content, &path).unwrap();
     let group = manifest.skills.get("pstack").expect("pstack");
 
-    assert_eq!(group.install.len(), 55);
-    assert_eq!(group.excluded.len(), 5);
+    assert_eq!(group.install.len(), 56);
+    assert_eq!(group.excluded.len(), 4);
     assert!(content.contains("panel_models:"));
 }
