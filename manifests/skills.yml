@@ -68,6 +68,7 @@ skills:
       - interrogate
       - unslop
       - no-comments
+      - no-prose
       - technical-writing
       - tdd
       # 検証系
@@ -96,7 +97,6 @@ skills:
     excluded:
       # 入れないスキル（上流に存在するが導入しない）
       - setup-pstack
-      - no-prose
       - bro
       - ketchup-video
       - make-bot-ui
