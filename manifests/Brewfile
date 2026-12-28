@@ -41,6 +41,7 @@ brew "duckdb"
 brew "colima"
 brew "docker"
 brew "docker-compose"
+brew "yt-dlp"
 
 cask "google-chrome"
 cask "karabiner-elements"
